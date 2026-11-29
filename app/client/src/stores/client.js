@@ -376,8 +376,8 @@ export const useClientStore = defineStore('client', {
         logout: () => {
             client.logout();
         },
-        register: ({ username, password, roomId }) => {
-            return client.register(username, password, roomId);
+        register: ({ username, password, invite }) => {
+            return client.register(username, password, invite);
         },
         sendMessage: (message) => {
             client.sendMessage(message);

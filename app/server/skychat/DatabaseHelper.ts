@@ -70,6 +70,17 @@ CREATE TABLE IF NOT EXISTS money_changes (
 
 CREATE INDEX IF NOT EXISTS money_changes_date_index ON money_changes (date);
 CREATE INDEX IF NOT EXISTS money_changes_user_index ON money_changes (user_id, id);
+
+-- Invite links, used when INVITE_ONLY is on. used_at is set first to claim one, used_by once the account exists
+CREATE TABLE IF NOT EXISTS invites (
+  code varchar(32) PRIMARY KEY,
+  created_by INTEGER NOT NULL,
+  created_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+  used_by INTEGER DEFAULT NULL,
+  used_at timestamp DEFAULT NULL
+);
+
+CREATE INDEX IF NOT EXISTS invites_created_by_index ON invites (created_by);
 `;
 
 /**

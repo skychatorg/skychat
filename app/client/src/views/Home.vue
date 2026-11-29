@@ -1,6 +1,6 @@
 <script setup>
 import { useClientStore } from '@/stores/client';
-import { reactive, watch } from 'vue';
+import { reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { roomRoute } from '@/router.js';
 
@@ -12,6 +12,16 @@ const state = reactive({
     username: '',
     password: '',
 });
+
+// From an invite link, /?invite=CODE
+const invite = String(route.query.invite ?? '') || undefined;
+
+// The config only comes once logged in, so the login page asks the server on its own
+const inviteOnly = ref(false);
+fetch('/api/auth-options')
+    .then((response) => response.json())
+    .then((options) => (inviteOnly.value = options.inviteOnly))
+    .catch(() => {});
 
 /**
  * Once logged in, open the page that sent you here (a room link), or your room. Replaced, so back does not return to this form
@@ -45,6 +55,10 @@ const login = function () {
         })
         .catch(() => {});
 };
+
+const register = function () {
+    client.register({ username: state.username, password: state.password, invite }).catch(() => {});
+};
 </script>
 
 <template>
@@ -69,17 +83,23 @@ const login = function () {
                         placeholder="Password"
                     />
                     <button type="submit" class="form-control col-span-4 lg:col-span-2">Login</button>
-                    <button
-                        class="form-control col-span-4 lg:col-span-2"
-                        @click.prevent.stop="client.register({ username: state.username, password: state.password })"
-                    >
+                    <button class="form-control col-span-4 lg:col-span-2" :disabled="inviteOnly && !invite" @click.prevent.stop="register">
                         Register
                     </button>
-                    <hr class="col-span-4" />
-                    <p class="col-span-4">or</p>
-                    <button class="form-control col-span-4 lg:col-start-2 lg:col-span-2" @click.prevent.stop="authAsGuest">
-                        Continue as guest
-                    </button>
+                    <p v-if="inviteOnly" class="col-span-4 text-xs text-white/50">
+                        {{
+                            invite
+                                ? 'You’re invited: pick a username and password, then Register.'
+                                : 'Invite only: to register, open an invite link from a member.'
+                        }}
+                    </p>
+                    <template v-else>
+                        <hr class="col-span-4" />
+                        <p class="col-span-4">or</p>
+                        <button class="form-control col-span-4 lg:col-start-2 lg:col-span-2" @click.prevent.stop="authAsGuest">
+                            Continue as guest
+                        </button>
+                    </template>
                 </form>
             </div>
         </div>

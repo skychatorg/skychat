@@ -7,6 +7,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { GlobalPlugin } from '../plugins/GlobalPlugin.js';
 import { Config } from './Config.js';
 import { Connection } from './Connection.js';
+import { InviteController } from './InviteController.js';
 import { Logging } from './Logging.js';
 import { RateLimiter } from './RateLimiter.js';
 
@@ -83,6 +84,11 @@ export class HttpServer extends EventEmitter {
         // Read by the page as it loads, before any login: only production sets a site id, so other setups send nothing
         app.get('/api/analytics', (_request, response) => {
             response.json({ rybbitSiteId: process.env.RYBBIT_SITE_ID?.trim() || null });
+        });
+
+        // Read by the login page, before there is a session to send the config to
+        app.get('/api/auth-options', (_request, response) => {
+            response.json({ inviteOnly: InviteController.isInviteOnly() });
         });
 
         return app;

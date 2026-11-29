@@ -6,6 +6,7 @@ import { WS_CLOSE_CODE_ERROR } from '../constants.js';
 import { ConnectionUpgradeEvent, HttpServer } from './HttpServer.js';
 import { Logging } from './Logging.js';
 import { RateLimiter } from './RateLimiter.js';
+import { InviteController } from './InviteController.js';
 import { AuthToken, User } from './User.js';
 import { UserController } from './UserController.js';
 
@@ -16,6 +17,7 @@ export type AuthData = {
         register?: boolean;
         username: string;
         password: string;
+        invite?: string;
     };
 
     token?: Partial<AuthToken>;
@@ -164,9 +166,11 @@ export class AuthBridge extends EventEmitter {
             } else if (data.credentials?.register) {
                 // Register
                 // Limited before creating the account, or the cap never stops one. A refused attempt does not count
-                await UserController.checkRegistration(data.credentials.username, data.credentials.password);
+                const { username, password, invite } = data.credentials;
+                await UserController.checkRegistration(username, password);
+                await InviteController.check(invite);
                 await RateLimiter.rateLimitSafe(this.registerLimiter, RateLimiter.getIP(request));
-                const user = await UserController.register(data.credentials.username, data.credentials.password);
+                const user = await InviteController.redeem(invite, () => UserController.register(username, password));
                 this.emit('connection-accepted', { webSocket, request, data, user });
                 return;
             } else if (data.credentials) {
@@ -177,6 +181,9 @@ export class AuthBridge extends EventEmitter {
                 return;
             } else {
                 // Guest login
+                if (InviteController.isInviteOnly()) {
+                    throw new Error('This chat is invite-only. Log in, or open your invite link to register');
+                }
                 await RateLimiter.rateLimitSafe(this.guestLimiter, RateLimiter.getIP(request));
                 this.emit('connection-accepted', { webSocket, request, data });
             }

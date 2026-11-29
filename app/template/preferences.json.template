@@ -20,6 +20,7 @@
     "minRightForPlayerManageSchedule": "op",
     "minRightForJellyfinBrowse": 0,
     "minRightForNavidrome": 0,
+    "minRightForInvites": 0,
     "minRightForVoiceJoin": 0,
     "minRightForVoiceSpeak": 0,
     "minRightForVoiceModeration": "op",

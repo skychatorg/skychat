@@ -20,6 +20,7 @@ export type { SanitizedRoulette } from './plugins/player/party/Roulette.js';
 export type { SanitizedVoiceChannel } from './plugins/voice/VoiceTypes.js';
 export type { AuthData } from './skychat/AuthBridge.js';
 export type { PublicConfig } from './skychat/Config.js';
+export type { SanitizedInvite } from './skychat/InviteController.js';
 export type { SanitizedMessage } from './skychat/Message.js';
 export type { SanitizedRoom } from './skychat/Room.js';
 export type { SanitizedSession } from './skychat/Session.js';

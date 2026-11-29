@@ -13,6 +13,7 @@ import {
     QueuedVideoInfo,
     SanitizedBan,
     SanitizedBlackjackTable,
+    SanitizedInvite,
     SanitizedLuckyPop,
     SanitizedCrash,
     SanitizedDailyRoll,
@@ -104,6 +105,7 @@ export type SkyChatClientState = {
     roll: { state: boolean };
     op: boolean;
     moneyHistory: MoneyChange[];
+    invites: SanitizedInvite[];
     files: string[];
     file: { filePath: string; content: string } | null;
     gallery: FolderContent | null;
@@ -181,6 +183,7 @@ export declare interface SkyChatClient {
 
     on(event: 'set-op', listener: (op: boolean) => any): this;
     on(event: 'money-history', listener: (history: MoneyChange[]) => any): this;
+    on(event: 'invites', listener: (invites: SanitizedInvite[]) => any): this;
 
     on(event: 'gallery', listener: (data: FolderContent) => any): this;
     on(event: 'convert-info', listener: (data: VideoStreamInfo) => any): this;
@@ -286,6 +289,7 @@ export class SkyChatClient extends EventEmitter {
     private _roll: { state: boolean } = { state: false };
     private _op = false;
     private _moneyHistory: MoneyChange[] = [];
+    private _invites: SanitizedInvite[] = [];
     private _files: Array<string> = [];
     private _file: { filePath: string; content: string } | null = null;
     private _gallery: FolderContent | null = null;
@@ -392,6 +396,7 @@ export class SkyChatClient extends EventEmitter {
         // Admin
         this.on('set-op', this._onSetOP.bind(this));
         this.on('money-history', this._onMoneyHistory.bind(this));
+        this.on('invites', this._onInvites.bind(this));
 
         // Gallery
         this.on('gallery', this._onGallery.bind(this));
@@ -793,6 +798,11 @@ export class SkyChatClient extends EventEmitter {
         this.emit('update', this.state);
     }
 
+    private _onInvites(invites: SanitizedInvite[]) {
+        this._invites = invites;
+        this.emit('update', this.state);
+    }
+
     private _onGallery(gallery: FolderContent) {
         this._gallery = gallery;
         this.emit('update', this.state);
@@ -919,6 +929,7 @@ export class SkyChatClient extends EventEmitter {
             roll: this._roll,
             op: this._op,
             moneyHistory: this._moneyHistory,
+            invites: this._invites,
             files: this._files,
             file: this._file,
             gallery: this._gallery,
@@ -1111,12 +1122,13 @@ export class SkyChatClient extends EventEmitter {
         }
     }
 
-    register(username: string, password: string) {
+    register(username: string, password: string, invite?: string) {
         return this.authenticate({
             credentials: {
                 username,
                 password,
                 register: true,
+                invite,
             },
             roomId: this.getPreferredRoomId(),
         });

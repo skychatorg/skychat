@@ -24,6 +24,8 @@ export type Preferences = {
     minRightForJellyfinBrowse: number | 'op';
     /** Optional, defaults to 0 (any registered user) */
     minRightForNavidrome?: number | 'op';
+    /** Optional, defaults to 0 (any registered user) */
+    minRightForInvites?: number | 'op';
     minRightForVoiceJoin: number | 'op';
     minRightForVoiceSpeak: number | 'op';
     minRightForVoiceModeration: number | 'op';
@@ -53,6 +55,8 @@ export type PublicConfig = {
     minRightForPlayerManageSchedule: number | 'op';
     minRightForJellyfinBrowse: number | 'op';
     minRightForNavidrome: number | 'op';
+    inviteOnly: boolean;
+    minRightForInvites: number | 'op';
 };
 
 export class Config {
@@ -101,6 +105,8 @@ export class Config {
             minRightForPlayerManageSchedule: Config.PREFERENCES.minRightForPlayerManageSchedule,
             minRightForJellyfinBrowse: Config.PREFERENCES.minRightForJellyfinBrowse,
             minRightForNavidrome: Config.PREFERENCES.minRightForNavidrome ?? 0,
+            inviteOnly: process.env.INVITE_ONLY === 'true',
+            minRightForInvites: Config.PREFERENCES.minRightForInvites ?? 0,
         };
     }
 
