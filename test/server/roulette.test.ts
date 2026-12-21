@@ -56,6 +56,19 @@ async function roulette(players = 1, { result = 1, betMs = 150 } = {}) {
 }
 
 describe('roulette', () => {
+    it('takes its share of a bet back out of the Plinko jackpot when the bet is cleared', async () => {
+        const { clients } = await roulette(1, { betMs: 5000 });
+        const [alice] = clients;
+        const jackpot = player().plinkoJackpot;
+
+        await alice.send(`/party bet ${RED} 1050`);
+        expect(player().plinkoJackpot).toBe(jackpot + 10);
+        await alice.send('/party clear');
+
+        expect(alice.session.user.money).toBe(20000);
+        expect(player().plinkoJackpot).toBeLessThanOrEqual(jackpot);
+    });
+
     it('pays red 2×, a straight number 36×, and keeps the losing bets', async () => {
         const { clients } = await roulette(2, { result: 1 });
         const [alice, bob] = clients;

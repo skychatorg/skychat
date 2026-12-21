@@ -194,7 +194,8 @@ export class PlayerPlugin extends GlobalPlugin {
         // Plinko balls feed the jackpot their own way, and Hot Potato stakes go to players, not the house
         UserController.onBet = (amount, reason) => {
             if (!['Plinko', 'Hot Potato'].some((game) => reason.startsWith(game))) {
-                this.addToPlinkoJackpot(Math.round(amount * PLINKO.fromOtherBets));
+                // Rounded down both ways, so betting and taking it back never leaves a cent in
+                this.addToPlinkoJackpot(Math.floor(amount * PLINKO.fromOtherBets));
             }
         };
 
@@ -278,7 +279,7 @@ export class PlayerPlugin extends GlobalPlugin {
     }
 
     public addToPlinkoJackpot(cents: number): void {
-        this.savePlinko(this.plinkoJackpot + cents, this.plinkoPending);
+        this.savePlinko(Math.max(PLINKO.jackpotStart, this.plinkoJackpot + cents), this.plinkoPending);
     }
 
     /** Saves a ball's win until it lands and is paid, so a restart mid-fall can't lose it */
@@ -720,7 +721,7 @@ export class PlayerPlugin extends GlobalPlugin {
     /** Logged users get their channels back on their next visit */
     private saveChannels(session: Session) {
         if (session.user.id > 0) {
-            this.saveUserData(session.user, { ...this.channelManager.sessionChannels.get(session) });
+            logFailure(this.saveUserData(session.user, { ...this.channelManager.sessionChannels.get(session) }), 'Player');
         }
     }
 

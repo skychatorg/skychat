@@ -228,7 +228,7 @@ export class UserController {
     /**
      * Remove money from an user account
      */
-    /** Told of every bet once paid: the Plinko jackpot takes a share of them */
+    /** Told of every bet once paid, and of every refund as a negative amount: the Plinko jackpot takes a share of them */
     public static onBet: ((amount: number, reason: string) => void) | null = null;
 
     public static async buy(user: User, amount: number, reason: string, kind: MoneyKind = 'other'): Promise<void> {
@@ -253,6 +253,9 @@ export class UserController {
             throw new Error("Can't give negative amount");
         }
         await UserController.changeMoney(user, amount, reason, kind);
+        if (kind === 'refund') {
+            UserController.onBet?.(-amount, reason);
+        }
     }
 
     private static async changeMoney(user: User, amount: number, reason: string, kind: MoneyKind): Promise<void> {
