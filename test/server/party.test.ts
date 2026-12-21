@@ -28,11 +28,14 @@ beforeAll(async () => {
 
 afterEach(() => {
     vi.restoreAllMocks();
+    // Every party update goes to every connection: leftovers would slow the next tests past their timers
+    [...player().channelManager.channels].forEach((channel) => player().channelManager.deleteChannel(channel.id));
+    server.disconnectAll();
 });
 
 /** Draws from `rolls` first, then the highest value: no golden balloon, a sky in its listed order (ids 0-6 xs, 7-10 md, 11 lg), and the last prize */
 /** Wait for a timer-driven change, without guessing how long it takes */
-async function until(check: () => boolean, ms = 2000) {
+async function until(check: () => boolean, ms = 5000) {
     const start = Date.now();
     while (!check()) {
         if (Date.now() - start > ms) throw new Error('Timed out waiting');
@@ -64,7 +67,7 @@ async function partyChannel(players = 2, { idleMs = 100, sky = [] as number[] } 
     await admin.send('/playerchannelmanage create party 1000 10000 Fun');
     const channel = player().channelManager.channels.at(-1) as PlayerChannel;
     const party = channel.party!;
-    party.timings = { voteMs: 120, stormEveryMs: 10 };
+    party.timings = { voteMs: 500, stormEveryMs: 10 };
     party.onGameCreated = (game) => {
         if (game instanceof BlackjackTable) {
             game.timings = { betMs: 40, dealBeatMs: 5, turnMs: 60, dealerStepMs: 2, resultsMs: 20, idleMs };
@@ -89,15 +92,15 @@ async function partyChannel(players = 2, { idleMs = 100, sky = [] as number[] } 
             // Card 0 holds the $1,000 jackpot, 1 to 4 $200, 5 to 24 $80, 25 to 29 $10
             game.random = scripted([]);
         } else if (game instanceof MonkeyFight) {
-            game.timings = { betMs: 600, lastCallMs: 20, introMs: 5, beatMs: 2, resultsMs: 30 };
+            game.timings = { betMs: 600, lastCallMs: 20, introMs: 5, beatMs: 2, resultsMs: 300 };
             game.random = scripted([]);
         } else if (game instanceof HotPotato) {
-            game.timings = { joinMs: 300, lastCallMs: 20, holdMs: 150, fuseMinMs: 500, fuseMeanMs: 100, fuseMaxMs: 500, resultsMs: 30 };
+            game.timings = { joinMs: 1500, lastCallMs: 20, holdMs: 150, fuseMinMs: 1500, fuseMeanMs: 100, fuseMaxMs: 1500, resultsMs: 300 };
             // The first holder is the last seat
             game.random = scripted([]);
         } else if (game instanceof Crash) {
             // ×2 every 100 ms
-            game.timings = { betMs: 80, beatMs: 10, doubleMs: 100, crashedMs: 40 };
+            game.timings = { betMs: 1000, beatMs: 10, doubleMs: 100, crashedMs: 200 };
             game.random = scripted([]);
         }
     };
@@ -141,7 +144,7 @@ describe('party cycle', () => {
         const [alice] = clients;
         await alice.send('/party pick blackjack');
 
-        await settle(150);
+        await until(() => party.sanitized().phase === 'vote');
         await alice.send('/casino bet 2000');
 
         expect(party.sanitized()).toMatchObject({ phase: 'vote', lastGame: 'blackjack' });
@@ -165,7 +168,7 @@ describe('party cycle', () => {
             await alice.send('/casino bet 1000');
             expect(party.gameOf(BlackjackTable)!.sanitized().round).toMatchObject({ hand: i + 1, idleEndsAt: null });
             // Bet, deal, the turn times out, the dealer plays and the results show
-            await settle(160);
+            await until(() => party.sanitized().phase === 'vote' || party.gameOf(BlackjackTable)?.sanitized().round.idleEndsAt != null);
         }
 
         expect(alice.errors()).toEqual([]);
@@ -244,17 +247,16 @@ describe('party cycle', () => {
         const { party, clients } = await partyChannel(2);
         const [alice, bob] = clients;
         await alice.send('/party pick blackjack');
-        await settle(150);
+        await until(() => party.sanitized().phase === 'vote');
         await bob.send('/party vote luckypop');
         await bob.send('/playerchannel leave');
         expect(party.sanitized().votes).toEqual({});
-        await settle(150);
-        expect(party.sanitized().phase).toBe('lobby');
+        await until(() => party.sanitized().phase === 'lobby');
 
         await alice.send('/party pick blackjack');
         await alice.send('/playerchannel leave');
-        await settle(150);
-        expect(party.sanitized()).toMatchObject({ phase: 'lobby', deadline: null });
+        await until(() => party.sanitized().phase === 'lobby');
+        expect(party.sanitized().deadline).toBeNull();
     });
 
     it('sends the party and its game to someone joining mid-round, and clears them on leaving', async () => {
@@ -272,12 +274,12 @@ describe('party cycle', () => {
     it('stops every timer when the channel is deleted', async () => {
         const { admin, party, clients } = await partyChannel(1);
         await clients[0].send('/party pick blackjack');
-        await settle(150);
-        expect(party.sanitized().phase).toBe('vote');
+        await until(() => party.sanitized().phase === 'vote');
         await clients[0].send('/party vote luckypop');
 
         await admin.send(`/playerchannelmanage delete ${party.channel.id}`);
-        await settle(200);
+        // Past the end of the vote
+        await settle(600);
 
         expect(party.game).toBeNull();
         expect(party.sanitized().phase).toBe('vote');
@@ -568,7 +570,7 @@ describe('lucky pop', () => {
         await bob.send('/party pop 0');
         expect(alice.session.user.money).toBe(19900);
 
-        await until(() => party.sanitized().phase === 'vote', 4000);
+        await until(() => party.sanitized().phase === 'vote');
         await settle(10);
 
         expect([alice.session.user.money, bob.session.user.money]).toEqual([20000, 20000]);
@@ -738,7 +740,7 @@ describe('lucky pop', () => {
         party.gameOf(LuckyPop)!['balloons'].forEach((b) => (b.popped = b.id > 1));
 
         await alice.send('/party pop 1');
-        await settle(60);
+        await until(() => party.sanitized().phase === 'vote');
 
         expect(party.sanitized()).toMatchObject({ phase: 'vote', lastGame: 'luckypop' });
     });
@@ -750,7 +752,7 @@ describe('lucky pop', () => {
         rig(party, [85, 1]);
 
         await clients[0].send('/party pop 7');
-        await settle(60);
+        await until(() => party.sanitized().phase === 'vote');
 
         expect(party.sanitized()).toMatchObject({ phase: 'vote', lastGame: 'luckypop' });
     });
@@ -763,7 +765,7 @@ describe('lucky pop', () => {
 
         await clients[0].send('/party pop 0');
         expect(party.sanitized().phase).toBe('playing');
-        await settle(150);
+        await until(() => party.sanitized().phase === 'vote');
 
         expect(party.sanitized()).toMatchObject({ phase: 'vote', lastGame: 'luckypop' });
     });
@@ -784,7 +786,7 @@ describe('lucky pop', () => {
     it('ends the round on its timer, or right after the last balloon', async () => {
         const { party, clients } = await partyChannel(1);
         await clients[0].send('/party pick luckypop');
-        await settle(1550);
+        await until(() => party.sanitized().phase === 'vote');
         expect(party.sanitized()).toMatchObject({ phase: 'vote', lastGame: 'luckypop' });
     });
 
@@ -842,7 +844,7 @@ describe('crash', () => {
         const { party, clients } = await partyChannel(2);
         const [alice, bob] = clients;
         await alice.send('/party pick crash');
-        crashAt(party, 400);
+        crashAt(party, 6400);
 
         await alice.send('/party bet 2000');
         await bob.send('/party bet 1000');
@@ -854,12 +856,12 @@ describe('crash', () => {
 
         const [aliceBet, bobBet] = party.gameOf(Crash)!.sanitized().bets;
         expect(aliceBet.cashedAt).toBeGreaterThanOrEqual(150);
-        expect(aliceBet.cashedAt).toBeLessThan(400);
+        expect(aliceBet.cashedAt).toBeLessThan(6400);
         expect(aliceBet.payout).toBe(Math.floor((2000 * aliceBet.cashedAt!) / 100));
         expect(alice.session.user.money).toBe(20000 - 2000 + aliceBet.payout!);
         expect(bobBet).toMatchObject({ cashedAt: null, payout: 0 });
         expect(bob.session.user.money).toBe(19000);
-        expect(party.gameOf(Crash)!.sanitized()).toMatchObject({ crashedAt: 400, history: [400] });
+        expect(party.gameOf(Crash)!.sanitized()).toMatchObject({ crashedAt: 6400, history: [6400] });
         await bob.send('/party cashout');
         expect(bob.errors()).toEqual(['Nothing to cash out']);
     });
@@ -1220,12 +1222,12 @@ describe('monkey fight', () => {
 
         const other = await partyChannel(1);
         await other.clients[0].send('/party pick monkeys');
-        await until(() => other.party.sanitized().phase !== 'playing', 4000);
+        await until(() => other.party.sanitized().phase !== 'playing');
     });
 });
 
 describe('hot potato', () => {
-    const phase = (party: Party, wanted: string) => until(() => party.gameOf(HotPotato)?.sanitized().phase === wanted, 4000);
+    const phase = (party: Party, wanted: string) => until(() => party.gameOf(HotPotato)?.sanitized().phase === wanted);
     const money = (clients: TestClient[]) => clients.map((c) => c.session.user.money);
 
     it('refuses guests and second seats, and refunds a player left alone', async () => {
@@ -1242,7 +1244,7 @@ describe('hot potato', () => {
         expect(alice.errors()).toEqual(['You are already in']);
         expect(alice.session.user.money).toBe(18000);
 
-        await until(() => party.sanitized().phase !== 'playing', 4000);
+        await until(() => party.sanitized().phase !== 'playing');
         expect(alice.session.user.money).toBe(20000);
     });
 

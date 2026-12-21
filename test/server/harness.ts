@@ -78,11 +78,22 @@ export class TestServer {
 
     private static nextIp = 1;
 
+    private clients: FakeWebSocket[] = [];
+
     async start() {
         installFakeDb();
         this.pluginManager.start(this.roomManager);
         await this.roomManager.start();
         return this;
+    }
+
+    /** Close every client, as when tabs close, so later broadcasts don't go to them */
+    disconnectAll() {
+        for (const ws of this.clients) {
+            ws.close();
+            ws.emit('close', 1000, Buffer.from(''));
+        }
+        this.clients = [];
     }
 
     /**
@@ -98,6 +109,7 @@ export class TestServer {
             session = new Session(`*guest#${TestServer.nextUserId++}`);
         }
         const ws = new FakeWebSocket();
+        this.clients.push(ws);
         // Every client gets its own IP so per-IP rate limits do not leak between tests
         const request = {
             headers: {},
