@@ -521,15 +521,16 @@ describe('lucky pop', () => {
         const [alice] = clients;
         await alice.send('/party pick luckypop');
         rig(party, [60, 0]);
+        party.timings.stormEveryMs = 50;
         await alice.send('/party pop 11');
-        await settle(35);
+        await settle(80);
         const before = alice.events('wizz').length;
         expect(before).toBeGreaterThan(0);
         expect(before).toBeLessThan(LuckyPop.STORM_WIZZES);
 
         const connections = [...alice.session.connections];
         alice.session.connections.length = 0;
-        await settle(150);
+        await until(() => party['storms'].size === 0);
         alice.session.connections.push(...connections);
 
         expect(alice.events('wizz').length).toBe(before);
@@ -579,7 +580,7 @@ describe('lucky pop', () => {
     });
 
     it('lets the hot air balloon grow until someone pops it', async () => {
-        const { clients } = await partyChannel(2, { sky: [...HOT_AIR, 750_000] });
+        const { clients } = await partyChannel(2, { sky: [...HOT_AIR, 984_375] });
         const [alice] = clients;
         await alice.send('/party pick luckypop');
         await settle(110);
@@ -588,9 +589,9 @@ describe('lucky pop', () => {
         const { result } = alice.last('lucky-pop').balloons[0];
         expect(alice.errors()).toEqual([]);
         expect(result).toMatchObject({ username: alice.session.user.username, kind: 'money' });
-        // Doubles every 100 ms in tests, bursts on its own at ×4
+        // Doubles every 100 ms in tests, bursts on its own at ×64
         expect(result.amount).toBeGreaterThanOrEqual(1000);
-        expect(result.amount).toBeLessThan(2000);
+        expect(result.amount).toBeLessThan(32_000);
         expect(alice.session.user.money).toBe(20000 - 500 + result.amount);
     });
 
@@ -598,7 +599,7 @@ describe('lucky pop', () => {
         const { clients } = await partyChannel(2, { sky: [...HOT_AIR, 750_000] });
         const [alice] = clients;
         await alice.send('/party pick luckypop');
-        await settle(230);
+        await until(() => alice.last('lucky-pop').balloons[0].popped);
 
         expect(alice.last('lucky-pop').balloons[0]).toMatchObject({ popped: true, result: { kind: 'empty', label: 'burst on its own' } });
         await alice.send('/party pop 0');
@@ -696,8 +697,8 @@ describe('lucky pop', () => {
         hatching.random = scripted([...EGG]);
         hatching.start();
         expect(hatching.sanitizedFor(alice.session).balloons[0].size).toBe('egg');
-        await settle(50);
-        expect(hatching.sanitizedFor(alice.session).balloons[0]).toMatchObject({ size: 'md', golden: true });
+        await until(() => hatching.sanitizedFor(alice.session).balloons[0].size === 'md');
+        expect(hatching.sanitizedFor(alice.session).balloons[0].golden).toBe(true);
         await hatching.destroy();
     });
 
@@ -760,7 +761,7 @@ describe('lucky pop', () => {
     it('ends the round when nobody pops for a while', async () => {
         const { party, clients } = await partyChannel(1);
         await clients[0].send('/party pick luckypop');
-        party.gameOf(LuckyPop)!.timings.idleMs = 80;
+        party.gameOf(LuckyPop)!.timings.idleMs = 300;
         rig(party, [0]);
 
         await clients[0].send('/party pop 0');
@@ -773,8 +774,8 @@ describe('lucky pop', () => {
     it('waits for a butterfingered player to pop again before ending an idle round', async () => {
         const { party, clients } = await partyChannel(1);
         await clients[0].send('/party pick luckypop');
-        party.gameOf(LuckyPop)!.timings.idleMs = 80;
-        // xs malus, the third one: butterfingers for 300 ms
+        Object.assign(party.gameOf(LuckyPop)!.timings, { idleMs: 80, butterfingersMs: 1000 });
+        // xs malus, the third one: butterfingers
         rig(party, [85, 2]);
 
         await clients[0].send('/party pop 0');
@@ -871,11 +872,12 @@ describe('crash', () => {
         const [alice] = clients;
         await alice.send('/party pick crash');
         crashAt(party, 200);
+        party.gameOf(Crash)!.timings.doubleMs = 3000;
         await alice.send('/party bet 1000');
         await phase(party, 'flying');
 
-        // ×2 is reached after 100 ms: the crash timer hasn't fired yet, the cash-out comes in just past it
-        vi.spyOn(Date, 'now').mockReturnValue(party.gameOf(Crash)!.sanitized().startedAt! + 101);
+        // ×2 is reached after 3 s: the crash timer hasn't fired yet, the cash-out comes in just past it
+        vi.spyOn(Date, 'now').mockReturnValue(party.gameOf(Crash)!.sanitized().startedAt! + 3001);
         await alice.send('/party cashout');
 
         expect(alice.errors()).toEqual(['Too late, it crashed']);
