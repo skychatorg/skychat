@@ -1,6 +1,7 @@
 import { formatMoney } from '../../../../api/money.js';
 import { Connection } from '../../../skychat/Connection.js';
 import { RoomPlugin } from '../../RoomPlugin.js';
+import { logFailure } from '../../../skychat/Logging.js';
 import { UserController } from '../../../skychat/UserController.js';
 import striptags from 'striptags';
 import { MessageFormatter } from '../../../skychat/MessageFormatter.js';
@@ -161,7 +162,7 @@ export class RacingPlugin extends RoomPlugin {
             const amount = RacingPlugin.ENTRY_COST * this.currentGame.cars.length;
             for (const winner of winners) {
                 content += `- ${winner.identifier} (+ ${formatMoney(amount)})<br>`;
-                UserController.giveMoney(winner.user, amount, 'Racing win');
+                logFailure(UserController.giveMoney(winner.user, amount, 'Racing win'), 'Racing');
             }
         } else {
             content += 'Nobody won :)';

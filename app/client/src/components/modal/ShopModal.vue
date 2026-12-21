@@ -291,6 +291,7 @@ const checkout = () => {
                             />
                             <button
                                 v-if="renting('title')"
+                                type="submit"
                                 class="form-control shrink-0 disabled:opacity-40"
                                 :disabled="!titleLength || titleLength > TITLE_MAX_LENGTH || titleDraft.trim() === worn.title"
                             >

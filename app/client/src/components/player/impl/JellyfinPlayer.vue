@@ -212,7 +212,7 @@ const applyStream = (force = false) => {
     const isNewPlaylist = key !== hlsLoadedKey;
     if (isNewPlaylist) {
         hlsLoadedKey = key;
-        attachPlaylist(url).then(() => {
+        const attached = attachPlaylist(url).then(() => {
             // Land at the room position once the media is ready to accept a seek.
             const onReady = () => {
                 player.value?.removeEventListener('loadedmetadata', onReady);
@@ -222,6 +222,7 @@ const applyStream = (force = false) => {
             };
             player.value?.addEventListener('loadedmetadata', onReady);
         });
+        attached.catch(onVideoError);
         return;
     }
 

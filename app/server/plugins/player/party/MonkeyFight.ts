@@ -145,7 +145,7 @@ export function simulate(monkeys: Monkey[], random: (max: number) => number): { 
     };
 
     while (alive().length > 1 && events.length < MAX_EVENTS) {
-        const actor = alive().reduce((a, b) => (nextAt[b] < nextAt[a] ? b : a));
+        const actor = alive().reduce((a, b) => (nextAt[b] < nextAt[a] ? b : a), alive()[0]);
         const me = monkeys[actor];
         nextAt[actor] += 1000 / me.stats.speed + random(100);
 
@@ -189,7 +189,7 @@ export function simulate(monkeys: Monkey[], random: (max: number) => number): { 
 
     const standing = alive();
     const share = (id: number) => hp[id] / monkeys[id].stats.hp;
-    return { events, winner: standing.reduce((a, b) => (share(b) > share(a) ? b : a)) };
+    return { events, winner: standing.reduce((a, b) => (share(b) > share(a) ? b : a), standing[0]) };
 }
 
 /**
@@ -360,7 +360,7 @@ export class MonkeyFight extends PartyRound {
      */
     public async computeOdds(monkeys: Monkey[]): Promise<number[]> {
         const wins = monkeys.map(() => 0);
-        const roll = (max: number) => Math.floor(Math.random() * max);
+        const roll = (max: number) => Math.floor(Math.random() * max); // NOSONAR: only estimates odds, the fight itself draws from `random`
         for (let i = 0; i < MonkeyFight.ODDS_RUNS; i++) {
             // A breath every few hundred fights, so the server keeps answering everyone else meanwhile
             if (i % MonkeyFight.ODDS_BATCH === 0) {

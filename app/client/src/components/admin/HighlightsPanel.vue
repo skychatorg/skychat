@@ -13,7 +13,7 @@ const feedbackMessage = ref('');
 
 const canManageHighlights = useUserRight('minRightForHighlightManagement');
 
-const stickerCodes = computed(() => Object.keys(client.state.stickers || {}).sort());
+const stickerCodes = computed(() => Object.keys(client.state.stickers || {}).sort((a, b) => a.localeCompare(b)));
 
 const highlightEntries = computed(() => {
     const highlights = client.state.highlights || {};
