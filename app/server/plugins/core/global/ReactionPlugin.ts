@@ -2,7 +2,6 @@ import pQueue from 'p-queue';
 import { Connection } from '../../../skychat/Connection.js';
 import { Logging } from '../../../skychat/Logging.js';
 import { MessageController } from '../../../skychat/MessageController.js';
-import { Session } from '../../../skychat/Session.js';
 import { StickerManager } from '../../../skychat/StickerManager.js';
 import { GlobalPlugin } from '../../GlobalPlugin.js';
 import { Plugin } from '../../Plugin.js';
@@ -56,6 +55,10 @@ export class ReactionPlugin extends GlobalPlugin {
         ReactionPlugin.QUEUE.add(async () => {
             try {
                 const message = await MessageController.getMessageById(messageId, true);
+                const room = typeof message.room === 'number' ? this.manager.getRoomById(message.room) : null;
+                if (!room?.accepts(connection.session)) {
+                    throw new Error('Message not found');
+                }
                 const reactions = (message.storage.reactions ?? { ...ReactionPlugin.DEFAULT_DATA }) as ReactionPluginData;
 
                 if (reactions[resolvedReaction]?.includes(connection.session.identifier)) {
@@ -73,19 +76,12 @@ export class ReactionPlugin extends GlobalPlugin {
 
                 message.storage.reactions = reactions;
                 await message.update();
-                for (const session of Object.values(Session.sessions)) {
-                    for (const connection of session.connections) {
-                        connection.send('message-edit', message.sanitized());
-                    }
-                }
+                room.send('message-edit', message.sanitized());
 
                 // Try to update the message in the room memory if it exists
-                if (typeof message.room === 'number') {
-                    const room = this.manager.getRoomById(message.room);
-                    const roomMessageRef = room?.getMessageById(message.id);
-                    if (roomMessageRef) {
-                        roomMessageRef.storage = message.storage;
-                    }
+                const roomMessageRef = room.getMessageById(message.id);
+                if (roomMessageRef) {
+                    roomMessageRef.storage = message.storage;
                 }
             } catch (error) {
                 Logging.error('Error while handling reaction', error);
