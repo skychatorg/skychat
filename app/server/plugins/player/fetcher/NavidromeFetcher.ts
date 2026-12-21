@@ -103,10 +103,8 @@ export class NavidromeClient {
     // Subsonic token auth: md5(password + salt), with a fresh salt per request.
     private params(extra: Record<string, string | number>): Record<string, string | number> {
         const salt = crypto.randomBytes(8).toString('hex');
-        const token = crypto
-            .createHash('md5') // NOSONAR: the Subsonic protocol asks for md5
-            .update(this.password + salt)
-            .digest('hex');
+        const hash = crypto.createHash('md5'); // NOSONAR: the Subsonic protocol asks for md5
+        const token = hash.update(this.password + salt).digest('hex');
         return { u: this.username, t: token, s: salt, v: '1.16.1', c: 'skychat', f: 'json', ...extra };
     }
 

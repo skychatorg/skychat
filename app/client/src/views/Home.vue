@@ -83,7 +83,12 @@ const register = function () {
                         placeholder="Password"
                     />
                     <button type="submit" class="form-control col-span-4 lg:col-span-2">Login</button>
-                    <button class="form-control col-span-4 lg:col-span-2" :disabled="inviteOnly && !invite" @click.prevent.stop="register">
+                    <button
+                        type="button"
+                        class="form-control col-span-4 lg:col-span-2"
+                        :disabled="inviteOnly && !invite"
+                        @click.prevent.stop="register"
+                    >
                         Register
                     </button>
                     <p v-if="inviteOnly" class="col-span-4 text-xs text-white/50">
