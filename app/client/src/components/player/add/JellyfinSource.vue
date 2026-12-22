@@ -193,6 +193,7 @@ onBeforeUnmount(() => {
                     class="group cursor-pointer select-none min-w-0"
                     @click="item.isFolder ? enter(item) : add(item)"
                     @keydown.enter="item.isFolder ? enter(item) : add(item)"
+                    @keydown.space.prevent="item.isFolder ? enter(item) : add(item)"
                 >
                     <!-- Poster / thumb -->
                     <div

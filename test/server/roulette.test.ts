@@ -61,12 +61,16 @@ describe('roulette', () => {
         const [alice] = clients;
         const jackpot = player().plinkoJackpot;
 
-        await alice.send(`/party bet ${RED} 1050`);
-        expect(player().plinkoJackpot).toBe(jackpot + 10);
+        // Room above the starting value, so a refund taking too much would show
+        player().addToPlinkoJackpot(1000);
+        for (let i = 0; i < 3; i++) {
+            await alice.send(`/party bet ${RED} 1099`);
+        }
+        expect(player().plinkoJackpot).toBe(jackpot + 1000 + 32);
         await alice.send('/party clear');
 
         expect(alice.session.user.money).toBe(20000);
-        expect(player().plinkoJackpot).toBeLessThanOrEqual(jackpot);
+        expect(player().plinkoJackpot).toBe(jackpot + 1000);
     });
 
     it('pays red 2×, a straight number 36×, and keeps the losing bets', async () => {

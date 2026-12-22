@@ -194,8 +194,7 @@ export class PlayerPlugin extends GlobalPlugin {
         // Plinko balls feed the jackpot their own way, and Hot Potato stakes go to players, not the house
         UserController.onBet = (amount, reason) => {
             if (!['Plinko', 'Hot Potato'].some((game) => reason.startsWith(game))) {
-                // Rounded down both ways, so betting and taking it back never leaves a cent in
-                this.addToPlinkoJackpot(Math.floor(amount * PLINKO.fromOtherBets));
+                this.addToPlinkoJackpot(amount * PLINKO.fromOtherBets);
             }
         };
 
@@ -258,6 +257,11 @@ export class PlayerPlugin extends GlobalPlugin {
 
     /** Plinko's jackpot, shared by every party channel, in cents */
     public get plinkoJackpot(): number {
+        return Math.floor(this.plinkoPot);
+    }
+
+    /** The pot with its hundredths of a cent, so a refund takes out exactly what its bet put in */
+    private get plinkoPot(): number {
         return this.storage.plinko?.pot ?? PLINKO.jackpotStart;
     }
 
@@ -279,12 +283,13 @@ export class PlayerPlugin extends GlobalPlugin {
     }
 
     public addToPlinkoJackpot(cents: number): void {
-        this.savePlinko(Math.max(PLINKO.jackpotStart, this.plinkoJackpot + cents), this.plinkoPending);
+        const pot = Math.round((this.plinkoPot + cents) * 100) / 100;
+        this.savePlinko(Math.max(PLINKO.jackpotStart, pot), this.plinkoPending);
     }
 
     /** Saves a ball's win until it lands and is paid, so a restart mid-fall can't lose it */
     public holdPlinkoWin(ballId: string, userId: number, username: string, amount: number): void {
-        this.savePlinko(this.plinkoJackpot, [...this.plinkoPending, { ballId, userId, username, amount, jackpot: false }]);
+        this.savePlinko(this.plinkoPot, [...this.plinkoPending, { ballId, userId, username, amount, jackpot: false }]);
     }
 
     /** Takes the whole pot for a ball on its way to a jackpot slot, held like any win, and restarts the pot */
@@ -302,7 +307,7 @@ export class PlayerPlugin extends GlobalPlugin {
     /** The win was paid: forget it */
     public releasePlinkoWin(ballId: string): void {
         this.savePlinko(
-            this.plinkoJackpot,
+            this.plinkoPot,
             this.plinkoPending.filter((win) => win.ballId !== ballId),
         );
     }
