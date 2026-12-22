@@ -38,4 +38,28 @@ describe('/userpoll', () => {
         expect(actions.every((action) => action.startsWith('/userpoll'))).toBe(true);
         expect(actions).toHaveLength(3);
     });
+
+    it('hides the polls of a private conversation from everyone else, and refuses their votes', async () => {
+        const alice = await server.connect('upollalice');
+        const bob = await server.connect('upollbob');
+        const eve = await server.connect('upolleve');
+        await alice.send('/pm upollbob');
+        const room = alice.connection.room!;
+        await alice.send('/userpoll Our secret\nyes\nno');
+        const pollId = /userpollvote (\d+)/.exec(room.messages.at(-1)!.content)![1];
+        [alice, bob, eve].forEach((client) => client.clear());
+
+        await eve.send(`/userpolldetail ${pollId}`);
+        await settle(500);
+        await eve.send(`/userpollvote ${pollId} 0`);
+        expect(eve.errors()).toEqual(['Invalid poll', 'Invalid poll']);
+        expect(eve.events('message')).toEqual([]);
+
+        // Bob is a member, voting from another room
+        await bob.send(`/userpollvote ${pollId} 0`);
+        await bob.send(`/userpolldetail ${pollId}`);
+        expect(bob.errors()).toEqual([]);
+        expect(bob.last('message').content).toContain('upollbob');
+        expect(alice.last('message-edit').content).toContain('1 vote');
+    });
 });

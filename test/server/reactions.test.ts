@@ -39,4 +39,23 @@ describe('/reaction', () => {
         expect(bob.events('message-edit')).toHaveLength(1);
         expect(eve.events('message-edit')).toEqual([]);
     });
+
+    it('lets an OP react in a protected room, but not a user below its right', async () => {
+        const op = await server.connect('reactop');
+        const user = await server.connect('reactuser');
+        op.session.setOP(true);
+        await op.send('/roomcreate Vault');
+        const room = server.roomManager.rooms.at(-1)!;
+        await op.send(`/join ${room.id}`);
+        await op.send('/roomprotect 10');
+        await op.send('for the few');
+        const message = room.messages.at(-1)!;
+        vi.spyOn(MessageController, 'getMessageById').mockResolvedValue(message);
+        vi.spyOn(StickerManager, 'resolveStickerCode').mockReturnValue(':ok:');
+
+        await user.send(`/reaction ${message.id} :ok:`);
+        expect(message.storage.reactions).toBeUndefined();
+        await op.send(`/reaction ${message.id} :ok:`);
+        expect(op.last('message-edit')).toMatchObject({ id: message.id, storage: { reactions: { ':ok:': ['reactop'] } } });
+    });
 });

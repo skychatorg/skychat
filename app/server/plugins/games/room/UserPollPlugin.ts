@@ -5,6 +5,7 @@ import { UserController } from '../../../skychat/UserController.js';
 import { GlobalPlugin } from '../../GlobalPlugin.js';
 
 type Poll = {
+    room: Room;
     question: string;
     answers: string[];
     votes: Map<string, number>;
@@ -56,7 +57,7 @@ export class UserPollPlugin extends GlobalPlugin {
             return;
         }
         if (alias === 'userpollvote') {
-            await this.handleVote(param, room, connection);
+            await this.handleVote(param, connection);
             return;
         }
         if (alias === 'userpolldetail') {
@@ -118,6 +119,7 @@ export class UserPollPlugin extends GlobalPlugin {
         }
         const pollId = ++this.currentPollId;
         const poll: Poll = {
+            room,
             question,
             answers,
             votes: new Map(),
@@ -134,10 +136,19 @@ export class UserPollPlugin extends GlobalPlugin {
         poll.messageId = message.id;
     }
 
-    private async handleVote(param: string, room: Room, connection: Connection): Promise<void> {
-        const [pollId, answer] = param.split(' ');
+    /** Poll ids are easy to guess, so check the user can access the poll's room */
+    private accessiblePoll(pollId: string, connection: Connection): Poll {
         const poll = this.polls[pollId];
-        if (!poll || isNaN(parseInt(pollId, 10)) || !poll.messageId) {
+        if (!poll?.room.accepts(connection.session)) {
+            throw new Error('Invalid poll');
+        }
+        return poll;
+    }
+
+    private async handleVote(param: string, connection: Connection): Promise<void> {
+        const [pollId, answer] = param.split(' ');
+        const poll = this.accessiblePoll(pollId, connection);
+        if (!poll.messageId) {
             throw new Error('Invalid poll');
         }
         const sessionIdentifier = connection.session.identifier;
@@ -159,20 +170,15 @@ export class UserPollPlugin extends GlobalPlugin {
         // Update message
         const formatter = MessageFormatter.getInstance();
         const messageContent = this.formatPollMessage(parseInt(pollId, 10), poll);
-        const message = room.getMessageById(poll.messageId);
+        const message = poll.room.getMessageById(poll.messageId);
         if (message) {
             message?.edit(messageContent, formatter.format(messageContent, false, true));
-            room.send('message-edit', message?.sanitized());
+            poll.room.send('message-edit', message?.sanitized());
         }
     }
 
     private async handleDetail(param: string, connection: Connection): Promise<void> {
-        const pollId = parseInt(param, 10);
-        const poll = this.polls[pollId];
-        if (!poll || isNaN(pollId)) {
-            throw new Error('Invalid poll');
-        }
-        const content = this.formatPollVotes(poll);
+        const content = this.formatPollVotes(this.accessiblePoll(param, connection));
         const message = UserController.createNeutralMessage({ content, id: 0 });
         connection.send('message', message.sanitized());
     }

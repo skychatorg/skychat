@@ -176,7 +176,7 @@ export class Room implements IBroadcaster {
         // Room protect plugin
         const roomProtectPlugin = this.getPlugin<RoomProtectPlugin>(RoomProtectPlugin.commandName);
         if (roomProtectPlugin) {
-            return session.user.right >= roomProtectPlugin.getMinRight();
+            return session.isOP() || session.user.right >= roomProtectPlugin.getMinRight();
         }
 
         return true;
