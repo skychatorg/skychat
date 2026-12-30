@@ -133,8 +133,12 @@ export function buildJellyfinRoutes(fetcher: JellyfinFetcher): PluginRoute[] {
         const upstreamPath = client.buildSubtitleVttPath(itemId, mediaSourceId, parseInt(index, 10), startTimeTicks);
         // Jellyfin pins every cue with `line:90%`, which puts the top of the cue at 90% of the video
         // height, so any 2-line cue runs off the bottom. Without settings the browser places it itself.
+        // Also strip ASS alignment tags (e.g. `{\an8}`) that Jellyfin leaves as literal text in VTT cues.
         await sendRewrittenText(res, client, upstreamPath, 'text/vtt; charset=utf-8', (body) =>
-            body.replace(/^Region:.*\r?\n/gm, '').replace(/^(\S+ --> \S+)[^\r\n]*/gm, '$1'),
+            body
+                .replace(/^Region:.*\r?\n/gm, '')
+                .replace(/^(\S+ --> \S+)[^\r\n]*/gm, '$1')
+                .replace(/\{\\an?\d+\}/g, ''),
         );
     };
 
